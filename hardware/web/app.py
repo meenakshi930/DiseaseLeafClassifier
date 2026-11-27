@@ -55,7 +55,7 @@ def scan_state(result):
 
 
 def create_app(diagnosis=None, logger=None, upload_dir=UPLOAD_DIR, camera=None, gps=None,
-               latest=None):
+               latest=None, leds=None):
     """App factory. Tests pass fake `diagnosis` / `logger` / `upload_dir` / `camera`.
 
     `latest` is shared with the physical button, so a button press shows up
@@ -92,14 +92,30 @@ def create_app(diagnosis=None, logger=None, upload_dir=UPLOAD_DIR, camera=None, 
         return "searching", None, None
 
     def show_result(image_path):
-        """Diagnose one saved photo, log it and render the result page."""
-        result = diagnosis.diagnose(str(image_path))
-        fix = gps.get_fix() if gps is not None else None       # None = no GPS fix
-        latitude, longitude = fix if fix else (None, None)
-        logger.log(result, image_path=Path(image_path).name,
-                   latitude=latitude, longitude=longitude)
-        latest.set(result, Path(image_path).name, latitude, longitude)
-        return render_scan(latest.get())
+        """Diagnose a photo, log it, update the LED and render the result."""
+        try:
+            result = diagnosis.diagnose(str(image_path))
+            fix = gps.get_fix() if gps is not None else None
+            latitude, longitude = fix if fix else (None, None)
+
+            logger.log(
+                result,
+                image_path=Path(image_path).name,
+                latitude=latitude,
+                longitude=longitude,
+            )
+
+            latest.set(result, Path(image_path).name, latitude, longitude)
+
+            if leds is not None:
+                leds.show_result(result)
+
+            return render_scan(latest.get())
+
+        except Exception:
+            if leds is not None:
+                leds.error()
+            raise
 
     def render_scan(scan):
         return render_template("result.html", r=scan["result"], scan=scan,
@@ -109,22 +125,36 @@ def create_app(diagnosis=None, logger=None, upload_dir=UPLOAD_DIR, camera=None, 
         return render_template("index.html", error=error, camera_name=camera.name,
                                last_id=latest.last_id), status
 
+
     @app.route("/")
     def index():
         return home()
 
     @app.route("/capture", methods=["POST"])
     def capture():
-        """Take a photo with the camera (Pi camera or mock) and diagnose it."""
+        """Capture a photo and diagnose it."""
         try:
+            if leds is not None:
+                leds.busy()
+
             image_path = camera.capture(upload_dir)
+            return show_result(image_path)
+
         except CameraError as error:
+            if leds is not None:
+                leds.error()
             return home(error=str(error), status=503)
-        return show_result(image_path)
+
+        except Exception:
+            if leds is not None:
+                leds.error()
+            raise
 
     @app.route("/diagnose", methods=["POST"])
     def diagnose():
+        """Diagnose an uploaded leaf image."""
         file = request.files.get("image")
+
         if file is None or file.filename == "":
             return home("Please choose a photo first.", 400)
 
@@ -132,17 +162,27 @@ def create_app(diagnosis=None, logger=None, upload_dir=UPLOAD_DIR, camera=None, 
         if extension not in ALLOWED_EXTENSIONS:
             return home("Unsupported file type. Use JPG or PNG.", 400)
 
-        # random file name -> user-given names are never trusted
         saved = upload_dir / f"{uuid.uuid4().hex}{extension}"
-        file.save(saved)
 
         try:
-            Image.open(saved).verify()                       # is it a real image?
+            if leds is not None:
+                leds.busy()
+
+            file.save(saved)
+            Image.open(saved).verify()
+
+            return show_result(saved)
+
         except (UnidentifiedImageError, OSError):
             saved.unlink(missing_ok=True)
-            return home("That file is not a valid image.", 400)
+            if leds is not None:
+                leds.error()
+            return home("That is not a valid image.", 400)
 
-        return show_result(saved)
+        except Exception:
+            if leds is not None:
+                leds.error()
+            raise
 
     @app.route("/uploads/<name>")
     def uploads(name):
