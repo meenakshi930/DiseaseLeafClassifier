@@ -77,18 +77,23 @@ def main():
     from hardware.io import create_io
     from hardware.storage.logger import DiagnosisLogger
 
+    from hardware.state import LatestScan
+
     diagnosis = LockedDiagnosis(Diagnosis())
     logger = DiagnosisLogger()
+    latest = LatestScan()          # lets the web page show a button press live
 
     if args.device:
         button, leds = create_io(args.io)
-        runner = DeviceRunner(camera, diagnosis, logger, leds, UPLOAD_DIR, gps=gps)
+        runner = DeviceRunner(camera, diagnosis, logger, leds, UPLOAD_DIR, gps=gps,
+                              latest=latest)
         button.when_pressed = runner.handle_press
         leds.self_test()
         print("Button ready: press it to scan a leaf. Green=healthy, Red=disease, "
               "Yellow=not sure / error.")
 
-    app = create_app(diagnosis=diagnosis, logger=logger, camera=camera, gps=gps)
+    app = create_app(diagnosis=diagnosis, logger=logger, camera=camera, gps=gps,
+                     latest=latest)
     print(f"Open on this computer : http://localhost:{args.port}")
     print(f"Open on your phone    : http://{local_ip()}:{args.port}  (same Wi-Fi)")
     app.run(host="0.0.0.0", port=args.port, debug=False)
