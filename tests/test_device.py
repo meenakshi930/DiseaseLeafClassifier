@@ -33,12 +33,12 @@ class FakeCamera:
         return path
 
 
-def build(tmp_path, result=DISEASE, camera=None, gps=None):
+def build(tmp_path, result=DISEASE, camera=None, gps=None, latest=None):
     green, red, yellow = FakeLed(), FakeLed(), FakeLed()
     leds = StatusLeds(green, red, yellow, sleep=lambda s: None)
     logger = DiagnosisLogger(tmp_path / "log.csv")
     runner = DeviceRunner(camera or FakeCamera(), FakeDiagnosis(result), logger,
-                          leds, tmp_path, gps=gps)
+                          leds, tmp_path, gps=gps, latest=latest)
     return runner, logger, (green, red, yellow)
 
 
@@ -99,3 +99,13 @@ def test_press_while_busy_is_ignored(tmp_path):
 
 def test_locked_diagnosis_passes_through():
     assert LockedDiagnosis(FakeDiagnosis(DISEASE)).diagnose("x") == DISEASE
+
+
+def test_button_press_updates_shared_latest_scan(tmp_path):
+    from hardware.state import LatestScan
+    latest = LatestScan()
+    runner, _, _ = build(tmp_path, latest=latest)
+    runner.handle_press()
+    scan = latest.get()
+    assert scan["id"] == 1
+    assert scan["result"]["disease"] == runner.last_result["disease"]
