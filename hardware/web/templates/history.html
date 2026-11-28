@@ -1,21 +1,40 @@
+
+
 {% extends "base.html" %}
 {% block title %}History{% endblock %}
 {% block content %}
-<section class="card">
-  <h1>Scan history</h1>
-  {% if rows %}
-  <div class="scroll"><table>
-    <tr><th>Time</th><th>Disease</th><th>Conf.</th><th>Severity</th><th>GPS</th></tr>
-    {% for row in rows %}
-    <tr>
-      <td>{{ row.timestamp }}</td>
-      <td>{{ row.disease | pretty }}</td>
-      <td>{{ (row.confidence | float * 100) | round(1) }}%</td>
-      <td>{{ row.severity }}</td>
-      <td>{% if row.latitude %}{{ row.latitude }}, {{ row.longitude }}{% else %}-{% endif %}</td>
-    </tr>
-    {% endfor %}
-  </table></div>
-  {% else %}<p class="muted">No scans yet.</p>{% endif %}
-</section>
+<div class="grid">
+  <section class="tiles wide">
+    <div class="tile"><strong>{{ stats.total }}</strong><span>Total scans</span></div>
+    <div class="tile healthy"><strong>{{ stats.healthy }}</strong><span>Healthy</span></div>
+    <div class="tile disease"><strong>{{ stats.disease }}</strong><span>Disease</span></div>
+    <div class="tile uncertain"><strong>{{ stats.uncertain }}</strong><span>Not sure</span></div>
+  </section>
+
+  <section class="card wide">
+    <h1>Scan history</h1>
+    {% if rows %}
+    <ul class="rows">
+      {% for row in rows %}
+      {% set confident = (row.is_confident | lower) == 'true' %}
+      {% set kind = 'uncertain' if not confident else ('healthy' if row.disease.lower().endswith('healthy') else 'disease') %}
+      <li class="row {{ kind }}">
+        <img class="thumb" src="{{ url_for('uploads', name=row.image_path) }}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+        <div class="row-main">
+          <strong>{{ row.disease | pretty }}</strong>
+          <span class="muted">{{ row.timestamp.replace('T', ' ') }}</span>
+        </div>
+        <div class="row-side">
+          <span class="pill">{{ (row.confidence | float * 100) | round(1) }}%</span>
+          <span class="badge sev-{{ row.severity | lower }}">{{ row.severity }}</span>
+          {% if row.latitude %}
+          <a class="pin" href="https://www.google.com/maps?q={{ row.latitude }},{{ row.longitude }}" target="_blank" rel="noopener">Map</a>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">No scans yet.</p>{% endif %}
+  </section>
+</div>
 {% endblock %}
