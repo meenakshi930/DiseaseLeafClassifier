@@ -22,13 +22,14 @@ class LockedDiagnosis:
 
 
 class DeviceRunner:
-    def __init__(self, camera, diagnosis, logger, leds, upload_dir, gps=None):
+    def __init__(self, camera, diagnosis, logger, leds, upload_dir, gps=None, latest=None):
         self.camera = camera
         self.diagnosis = diagnosis
         self.logger = logger
         self.leds = leds
         self.upload_dir = upload_dir
         self.gps = gps
+        self.latest = latest                 # shared with the web page (optional)
         self._busy = threading.Lock()
         self.last_result = None
 
@@ -50,6 +51,8 @@ class DeviceRunner:
             latitude, longitude = fix if fix else (None, None)
             self.logger.log(result, image_path=photo.name,
                             latitude=latitude, longitude=longitude)
+            if self.latest is not None:
+                self.latest.set(result, photo.name, latitude, longitude)
 
             colour = self.leds.show_result(result)
             self.last_result = result
