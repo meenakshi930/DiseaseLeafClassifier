@@ -1,45 +1,46 @@
 
 {% extends "base.html" %}
-
 {% block content %}
-<section class="card">
-  <h1>Scan a leaf</h1>
+<div class="grid" id="home" data-last-id="{{ last_id }}">
 
-  <p class="muted">
-    Use one leaf, plain background, good light,
-    leaf filling the frame (tomato, potato or bell pepper).
-  </p>
+  <section class="card hero-card">
+    <h1>Scan a leaf</h1>
+    <p class="lead">Hold one leaf in front of the camera. Plain background, good light, leaf filling the frame.</p>
+    {% if error %}<p class="alert">{{ error }}</p>{% endif %}
 
-  {% if error %}
-    <p class="alert">{{ error }}</p>
-  {% endif %}
+    <form action="{{ url_for('capture') }}" method="post" class="js-busy" data-busy="Analysing leaf...">
+      <button type="submit" class="btn big">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-1.5 2H5a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-2.5L15 4H9zm3 4.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9z" fill="currentColor"/></svg>
+        <span>Capture and diagnose</span>
+      </button>
+      <p class="small muted">Camera: {{ camera_name }}</p>
+    </form>
 
-  <h2>Take a photo with the device camera</h2>
+    <ul class="tips">
+      <li><b>1</b> One leaf only</li>
+      <li><b>2</b> Plain background</li>
+      <li><b>3</b> Bright, even light</li>
+    </ul>
+  </section>
 
-  <form action="{{ url_for('capture') }}" method="post">
-    <button type="submit">Capture and diagnose</button>
+  <section class="card live" id="live">
+    <div class="pulse"><i></i><i></i><i></i></div>
+    <h2>Waiting for the device button</h2>
+    <p class="muted">Press the button on the device. The result opens here by itself.</p>
+  </section>
 
-    <p class="muted small">
-      Camera: {{ camera_name }}
-    </p>
-  </form>
+  <section class="card">
+    <h2>Or upload a photo</h2>
+    <form action="{{ url_for('diagnose') }}" method="post" enctype="multipart/form-data"
+          class="js-busy" data-busy="Analysing leaf...">
+      <label class="drop" for="file">
+        <img id="preview" alt="" hidden>
+        <span id="drop-text">Tap to choose a leaf photo</span>
+        <input id="file" type="file" name="image" accept="image/*" required>
+      </label>
+      <button type="submit" class="btn ghost">Diagnose</button>
+    </form>
+  </section>
 
-  <h2>Or upload a photo</h2>
-
-  <form
-    action="{{ url_for('diagnose') }}"
-    method="post"
-    enctype="multipart/form-data"
-  >
-    <input
-      type="file"
-      name="image"
-      accept="image/*"
-      capture="environment"
-      required
-    >
-
-    <button type="submit">Diagnose</button>
-  </form>
-</section>
+</div>
 {% endblock %}
