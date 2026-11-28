@@ -9,10 +9,13 @@ from any phone/laptop on the same Wi-Fi / hotspot).
 import uuid
 from pathlib import Path
 
-from flask import Flask, abort, render_template, request, send_from_directory
+from flask import (Flask, jsonify, redirect, render_template, request,
+                   send_from_directory, url_for)
 from PIL import Image, UnidentifiedImageError
 
 from hardware.camera import CameraError, get_camera
+from hardware.io.leds import is_healthy
+from hardware.state import LatestScan
 from hardware.storage.logger import DiagnosisLogger
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -44,8 +47,20 @@ def pretty_name(class_name):
     return DISPLAY_NAMES.get(class_name, class_name.replace("_", " ").strip())
 
 
-def create_app(diagnosis=None, logger=None, upload_dir=UPLOAD_DIR, camera=None, gps=None):
-    """App factory. Tests pass fake `diagnosis` / `logger` / `upload_dir` / `camera`."""
+def scan_state(result):
+    """'healthy', 'disease' or 'uncertain' - decides the colour of the result page."""
+    if not result.get("is_confident", False):
+        return "uncertain"
+    return "healthy" if is_healthy(result["disease"]) else "disease"
+
+
+def create_app(diagnosis=None, logger=None, upload_dir=UPLOAD_DIR, camera=None, gps=None,
+               latest=None):
+    """App factory. Tests pass fake `diagnosis` / `logger` / `upload_dir` / `camera`.
+
+    `latest` is shared with the physical button, so a button press shows up
+    on the web page by itself.
+    """
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024      # 10 MB uploads
 
@@ -61,7 +76,20 @@ def create_app(diagnosis=None, logger=None, upload_dir=UPLOAD_DIR, camera=None, 
     if camera is None:
         camera = get_camera()          # Pi camera on the Pi, mock camera elsewhere
 
+    if latest is None:
+        latest = LatestScan()
+
     app.jinja_env.filters["pretty"] = pretty_name
+    app.jinja_env.filters["state"] = scan_state
+
+    def gps_status():
+        """('fix', lat, lon) / ('searching', None, None) / ('off', None, None)."""
+        if gps is None or gps.name == "no GPS":
+            return "off", None, None
+        fix = gps.get_fix()
+        if fix:
+            return "fix", fix[0], fix[1]
+        return "searching", None, None
 
     def show_result(image_path):
         """Diagnose one saved photo, log it and render the result page."""
@@ -70,10 +98,16 @@ def create_app(diagnosis=None, logger=None, upload_dir=UPLOAD_DIR, camera=None, 
         latitude, longitude = fix if fix else (None, None)
         logger.log(result, image_path=Path(image_path).name,
                    latitude=latitude, longitude=longitude)
-        return render_template("result.html", r=result, image_name=Path(image_path).name)
+        latest.set(result, Path(image_path).name, latitude, longitude)
+        return render_scan(latest.get())
+
+    def render_scan(scan):
+        return render_template("result.html", r=scan["result"], scan=scan,
+                               image_name=scan["image_name"])
 
     def home(error=None, status=200):
-        return render_template("index.html", error=error, camera_name=camera.name), status
+        return render_template("index.html", error=error, camera_name=camera.name,
+                               last_id=latest.last_id), status
 
     @app.route("/")
     def index():
@@ -114,10 +148,47 @@ def create_app(diagnosis=None, logger=None, upload_dir=UPLOAD_DIR, camera=None, 
     def uploads(name):
         return send_from_directory(upload_dir, name)
 
+    @app.route("/latest")
+    def latest_scan():
+        """The newest scan (also the ones made with the physical button)."""
+        scan = latest.get()
+        if scan is None:
+            return redirect(url_for("index"))
+        return render_scan(scan)
+
+    @app.route("/api/latest")
+    def api_latest():
+        """Tiny JSON the home page polls to notice a button press."""
+        scan = latest.get()
+        if scan is None:
+            return jsonify(id=0)
+        result = scan["result"]
+        return jsonify(id=scan["id"], disease=pretty_name(result["disease"]),
+                       confidence=round(float(result["confidence"]), 4),
+                       state=scan_state(result), time=scan["time"])
+
+    @app.route("/api/status")
+    def api_status():
+        """Live hardware status for the chips at the top of the page."""
+        state, lat, lon = gps_status()
+        return jsonify(camera=camera.name, gps=state, latitude=lat, longitude=lon,
+                       gps_name="" if gps is None else gps.name,
+                       scans=len(logger.read_all()), last_id=latest.last_id)
+
     @app.route("/history")
     def history():
-        rows = list(reversed(logger.read_all()))[:20]        # newest first
-        return render_template("history.html", rows=rows)
+        everything = logger.read_all()
+        rows = list(reversed(everything))[:30]               # newest first
+        stats = {"total": len(everything), "healthy": 0, "disease": 0, "uncertain": 0}
+        for row in everything:
+            confident = str(row.get("is_confident", "")).lower() == "true"
+            if not confident:
+                stats["uncertain"] += 1
+            elif is_healthy(row["disease"]):
+                stats["healthy"] += 1
+            else:
+                stats["disease"] += 1
+        return render_template("history.html", rows=rows, stats=stats)
 
     return app
 
