@@ -1,36 +1,71 @@
 
 {% extends "base.html" %}
+{% block title %}{{ r.disease | pretty }}{% endblock %}
 {% block content %}
-<section class="card">
-  <img class="leaf" src="{{ url_for('uploads', name=image_name) }}" alt="Scanned leaf">
+{% set st = r | state %}
+{% set pct = (r.confidence * 100) | round(1) %}
+<div class="grid result {{ st }}">
 
-  <h1>{{ r.disease | pretty }}</h1>
-  <span class="badge sev-{{ r.severity | lower }}">Severity: {{ r.severity }}</span>
-
-  <div class="bar" role="img" aria-label="Confidence {{ (r.confidence * 100) | round(1) }} percent">
-    <div class="fill" style="width: {{ (r.confidence * 100) | round(1) }}%"></div>
-  </div>
-  <p class="muted">Confidence: <strong>{{ (r.confidence * 100) | round(1) }}%</strong></p>
+  <section class="banner">
+    <img class="leaf" src="{{ url_for('uploads', name=image_name) }}" alt="Scanned leaf">
+    <div class="banner-text">
+      <span class="eyebrow">
+        {% if st == 'healthy' %}Healthy leaf{% elif st == 'disease' %}Disease detected{% else %}Not sure{% endif %}
+      </span>
+      <h1>{{ r.disease | pretty }}</h1>
+      <span class="badge sev-{{ r.severity | lower }}">Severity: {{ r.severity }}</span>
+    </div>
+    <div class="ring" style="--pct: {{ pct }}" role="img" aria-label="Confidence {{ pct }} percent">
+      <div class="ring-in"><strong>{{ pct }}%</strong><small>confidence</small></div>
+    </div>
+  </section>
 
   {% if not r.is_confident %}
-  <p class="alert">Low confidence - the model is not sure. Retake the photo: one leaf, good light, leaf filling the frame.</p>
+  <p class="alert wide">Low confidence - the model is not sure. Retake the photo: one leaf, good light, leaf filling the frame.</p>
   {% endif %}
 
   {% if r.is_confident %}
-  <h2>Treatment</h2>
-  <ul>{% for t in r.treatment %}<li>{{ t }}</li>{% endfor %}</ul>
-
-  <h2>Prevention</h2>
-  <ul>{% for p in r.prevention %}<li>{{ p }}</li>{% endfor %}</ul>
+  <section class="card">
+    <h2>Treatment</h2>
+    <ol class="steps">{% for t in r.treatment %}<li>{{ t }}</li>{% endfor %}</ol>
+  </section>
+  <section class="card">
+    <h2>Prevention</h2>
+    <ol class="steps soft">{% for p in r.prevention %}<li>{{ p }}</li>{% endfor %}</ol>
+  </section>
   {% else %}
-  <p class="muted">Treatment advice is hidden because the model is not sure about this leaf.</p>
+  <section class="card wide">
+    <p class="muted">Treatment advice is hidden because the model is not sure about this leaf.</p>
+  </section>
   {% endif %}
 
-  <h2>Other possibilities</h2>
-  <ol class="topk">{% for k in r.top_k %}
-    <li><span>{{ k["class"] | pretty }}</span><span>{{ (k.confidence * 100) | round(1) }}%</span></li>
-  {% endfor %}</ol>
+  <section class="card">
+    <h2>Other possibilities</h2>
+    <ul class="topk">
+      {% for k in r.top_k %}
+      <li>
+        <span class="name">{{ k["class"] | pretty }}</span>
+        <span class="track"><span style="width: {{ (k.confidence * 100) | round(1) }}%"></span></span>
+        <span class="val">{{ (k.confidence * 100) | round(1) }}%</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
 
-  <a class="button" href="{{ url_for('index') }}">Scan another leaf</a>
-</section>
+  <section class="card">
+    <h2>Scan details</h2>
+    <dl class="facts">
+      <dt>Time</dt><dd>{{ scan.time }}</dd>
+      <dt>Location</dt>
+      <dd>{% if scan.latitude not in (None, '') %}
+        <a href="https://www.google.com/maps?q={{ scan.latitude }},{{ scan.longitude }}" target="_blank" rel="noopener">{{ scan.latitude }}, {{ scan.longitude }}</a>
+        {% else %}<span class="muted">no GPS fix</span>{% endif %}</dd>
+    </dl>
+  </section>
+
+  <div class="actions wide">
+    <a class="btn" href="{{ url_for('index') }}">Scan another leaf</a>
+    <a class="btn ghost" href="{{ url_for('history') }}">View history</a>
+  </div>
+</div>
 {% endblock %}
