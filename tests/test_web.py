@@ -156,3 +156,77 @@ def test_scan_logs_gps_position_when_available(tmp_path):
     app.test_client().post("/capture")
     row = logger.read_all()[0]
     assert (row["latitude"], row["longitude"]) == ("27.5", "77.5")
+
+
+# ---------- UI v3: live button press, status chips, history stats ----------
+
+def test_api_latest_is_empty_before_first_scan(client):
+    assert client.get("/api/latest").get_json() == {"id": 0}
+
+
+def test_api_latest_after_scan(client):
+    client.post("/capture")
+    data = client.get("/api/latest").get_json()
+    assert data["id"] == 1
+    assert data["disease"] == "Tomato - Late blight"
+    assert data["state"] == "disease"
+    assert data["confidence"] == 0.93
+
+
+def test_latest_redirects_home_when_nothing_scanned(client):
+    response = client.get("/latest")
+    assert response.status_code == 302 and response.headers["Location"].endswith("/")
+
+
+def test_latest_page_shows_result_of_button_press(tmp_path):
+    """The physical button writes into the shared LatestScan; the page shows it."""
+    from hardware.state import LatestScan
+    latest = LatestScan()
+    app = create_app(diagnosis=FakeDiagnosis(),
+                     logger=DiagnosisLogger(log_path=tmp_path / "log.csv"),
+                     upload_dir=tmp_path / "uploads", camera=FakeCamera(), latest=latest)
+    client = app.test_client()
+    page = client.get("/").data
+    assert b'data-last-id="0"' in page
+
+    Image.new("RGB", (8, 8)).save(tmp_path / "uploads" / "btn.png")
+    latest.set(FAKE_RESULT, "btn.png", 27.6, 77.6)                 # what DeviceRunner does
+    assert client.get("/api/latest").get_json()["id"] == 1
+    shown = client.get("/latest")
+    assert shown.status_code == 200
+    assert b"Tomato - Late blight" in shown.data
+    assert b"google.com/maps?q=27.6,77.6" in shown.data
+
+
+def test_api_status_reports_camera_and_gps(tmp_path):
+    from hardware.gps import FakeGps, NoGps
+    for gps, expected in ((FakeGps(27.5, 77.5), "fix"), (NoGps(), "off")):
+        app = create_app(diagnosis=FakeDiagnosis(),
+                         logger=DiagnosisLogger(log_path=tmp_path / "log.csv"),
+                         upload_dir=tmp_path / "uploads", camera=FakeCamera(), gps=gps)
+        data = app.test_client().get("/api/status").get_json()
+        assert data["camera"] == "fake camera"
+        assert data["gps"] == expected
+
+
+def test_result_page_colour_follows_state(tmp_path):
+    cases = [(FAKE_RESULT, "result disease"),
+             (dict(FAKE_RESULT, disease="Tomato_healthy"), "result healthy"),
+             (dict(FAKE_RESULT, confidence=0.3, is_confident=False), "result uncertain")]
+    for result, css in cases:
+        app = create_app(diagnosis=FakeDiagnosis(result),
+                         logger=DiagnosisLogger(log_path=tmp_path / "log.csv"),
+                         upload_dir=tmp_path / "uploads", camera=FakeCamera())
+        assert css.encode() in app.test_client().post("/capture").data
+
+
+def test_history_counts_healthy_disease_and_uncertain(tmp_path):
+    logger = DiagnosisLogger(log_path=tmp_path / "log.csv")
+    logger.log(FAKE_RESULT)
+    logger.log(dict(FAKE_RESULT, disease="Potato___healthy"))
+    logger.log(dict(FAKE_RESULT, confidence=0.3, is_confident=False))
+    app = create_app(diagnosis=FakeDiagnosis(), logger=logger,
+                     upload_dir=tmp_path / "uploads", camera=FakeCamera())
+    page = app.test_client().get("/history").data.decode()
+    for label, number in (("Total scans", 3), ("Healthy", 1), ("Disease", 1), ("Not sure", 1)):
+        assert f"<strong>{number}</strong><span>{label}</span>" in page
