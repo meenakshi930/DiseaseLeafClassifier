@@ -1,0 +1,16 @@
+class_name,image_name,split,predicted,confidence,correct
+Pepper__bell___Bacterial_spot,cc74b411-3662-41cf-9764-517ddfa1e913___NREC_B.Spot 1955.JPG,test,Pepper__bell___Bacterial_spot,0.9998277425765991,True
+Pepper__bell___healthy,3d9886b0-d3cc-42d2-a41a-ec934b971bc9___JR_HL 8775.JPG,test,Pepper__bell___healthy,0.9861069917678833,True
+Potato___Early_blight,0bbb8bce-2020-416b-8bd6-c160c2db9921___RS_Early.B 8386.JPG,test,Potato___Early_blight,0.9999880790710449,True
+Potato___Late_blight,f5cf6151-96d1-49bb-af1b-fa6026d749e8___RS_LB 4048.JPG,test,Potato___Late_blight,0.9966256618499756,True
+Potato___healthy,415ac4a2-8f16-4052-880e-1e1f208965f0___RS_HL 1884.JPG,test,Potato___healthy,0.872287929058075,True
+Tomato_Bacterial_spot,4dcc0165-a3c5-4290-8262-16c63b677a7d___GCREC_Bact.Sp 3602.JPG,test,Tomato_Bacterial_spot,0.9078766703605652,True
+Tomato_Early_blight,47c05777-ef2f-4baf-8f1a-61ab067a4627___RS_Erly.B 7350.JPG,test,Tomato_Early_blight,0.9096561670303345,True
+Tomato_Late_blight,27dcd39d-4a04-472c-ab97-84f2d57b6245___GHLB2 Leaf 83.JPG,test,Tomato_Late_blight,0.9984918832778931,True
+Tomato_Leaf_Mold,f7a5605e-ac92-4352-9ae7-1338aa77e8d1___Crnl_L.Mold 6630.JPG,test,Tomato_Leaf_Mold,0.9866309762001038,True
+Tomato_Septoria_leaf_spot,29e8c2f4-3e72-45d6-be52-b8bec7dca2d8___Matt.S_CG 7421.JPG,test,Tomato_Septoria_leaf_spot,0.8283963203430176,True
+Tomato_Spider_mites_Two_spotted_spider_mite,e136c0bb-0587-431b-b412-0abe8eea294a___Com.G_SpM_FL 8919.JPG,test,Tomato_Spider_mites_Two_spotted_spider_mite,0.9997217059135437,True
+Tomato__Target_Spot,35320e88-f513-446d-949a-b5361b677009___Com.G_TgS_FL 9849.JPG,test,Tomato__Target_Spot,0.7599676251411438,True
+Tomato__Tomato_YellowLeaf__Curl_Virus,8f35a104-edeb-474c-9902-b6734df6273b___YLCV_NREC 2500.JPG,test,Tomato__Tomato_YellowLeaf__Curl_Virus,0.9083645939826965,True
+Tomato__Tomato_mosaic_virus,c668017b-5c87-4f2e-90ab-021b81f48b1b___PSU_CG 2272.JPG,test,Tomato_Spider_mites_Two_spotted_spider_mite,0.892578661441803,False
+Tomato_healthy,0a0d6a11-ddd6-4dac-8469-d5f65af5afca___RS_HL 0555.JPG,test,Tomato_healthy,0.9995552897453308,True
