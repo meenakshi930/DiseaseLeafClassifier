@@ -1,16 +1,18 @@
-"""Fake button and LED for the laptop and for tests (no GPIO needed)."""
+"""Fake button and RGB LED for the laptop and for tests (no GPIO needed)."""
 
 
-class FakeLed:
-    def __init__(self, name=""):
-        self.name = name
-        self.is_lit = False
+class FakeRgbLed:
+    """Stands in for gpiozero.RGBLED. .color is (r, g, b), each 0..1."""
 
-    def on(self):
-        self.is_lit = True
+    def __init__(self):
+        self.color = (0, 0, 0)
 
     def off(self):
-        self.is_lit = False
+        self.color = (0, 0, 0)
+
+    @property
+    def is_lit(self):
+        return any(self.color)
 
 
 class FakeButton:

@@ -1,12 +1,12 @@
 import pytest
 
-from hardware.io import FakeButton, FakeLed, StatusLeds, create_io, colour_for_result, is_healthy
+from hardware.io import COLOUR_VALUES, FakeButton, FakeRgbLed, StatusLeds, create_io, colour_for_result, is_healthy
 
 
 def make_leds():
-    green, red, yellow = FakeLed("green"), FakeLed("red"), FakeLed("yellow")
-    leds = StatusLeds(green, red, yellow, sleep=lambda s: None)   # no real waiting
-    return leds, green, red, yellow
+    rgb = FakeRgbLed()
+    leds = StatusLeds(rgb, sleep=lambda s: None)   # no real waiting
+    return leds, rgb
 
 
 def result(disease, confident=True):
@@ -33,39 +33,59 @@ def test_colour_yellow_when_not_confident_even_if_healthy():
     assert colour_for_result(result("Tomato_Late_blight", confident=False)) == "yellow"
 
 
-def test_show_result_lights_only_one_led():
-    leds, green, red, yellow = make_leds()
-    yellow.on()
+def test_show_result_sets_exact_colour():
+    leds, rgb = make_leds()
     assert leds.show_result(result("Tomato_Late_blight")) == "red"
-    assert (green.is_lit, red.is_lit, yellow.is_lit) == (False, True, False)
+    assert rgb.color == (1, 0, 0)
+    assert leds.show_result(result("Tomato_healthy")) == "green"
+    assert rgb.color == (0, 1, 0)
+    assert leds.show_result(result("Tomato_healthy", confident=False)) == "yellow"
+    assert rgb.color == COLOUR_VALUES["yellow"]
+
+
+def test_blue_channel_is_unused_for_status_colours():
+    assert all(value[2] == 0 for value in COLOUR_VALUES.values())
 
 
 def test_all_off_and_unknown_colour():
-    leds, green, red, yellow = make_leds()
+    leds, rgb = make_leds()
     leds.show("green")
+    assert rgb.is_lit
     leds.all_off()
-    assert not green.is_lit
+    assert not rgb.is_lit
     with pytest.raises(ValueError):
         leds.show("blue")
 
 
-def test_error_blinks_and_ends_off():
-    events = []
+def test_error_blinks_yellow_and_ends_off():
+    colours = []
 
-    class Recorder(FakeLed):
-        def on(self):
-            events.append("on")
-            super().on()
+    class Recorder(FakeRgbLed):
+        def __setattr__(self, name, value):
+            if name == "color" and any(value):
+                colours.append(value)
+            super().__setattr__(name, value)
 
-    leds = StatusLeds(FakeLed(), FakeLed(), Recorder(), sleep=lambda s: None)
+    rgb = Recorder()
+    leds = StatusLeds(rgb, sleep=lambda s: None)
     leds.error(blinks=3)
-    assert events == ["on", "on", "on"]
+    assert colours == [COLOUR_VALUES["yellow"]] * 3
+    assert not rgb.is_lit
 
 
-def test_self_test_ends_with_everything_off():
-    leds, green, red, yellow = make_leds()
-    leds.self_test()
-    assert not (green.is_lit or red.is_lit or yellow.is_lit)
+def test_self_test_shows_each_colour_and_ends_off():
+    seen = []
+
+    class Recorder(FakeRgbLed):
+        def __setattr__(self, name, value):
+            if name == "color" and any(value):
+                seen.append(value)
+            super().__setattr__(name, value)
+
+    rgb = Recorder()
+    StatusLeds(rgb, sleep=lambda s: None).self_test()
+    assert seen == list(COLOUR_VALUES.values())
+    assert not rgb.is_lit
 
 
 def test_fake_button_calls_callback():

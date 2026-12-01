@@ -10,7 +10,7 @@ Issued by CSED, GLA University. Issue date 06/10/2026, return date 06/11/2026.
 | Pi Camera + CSI cable | Available |
 | NEO-6M GPS + antenna | Available |
 | Push buttons | Available |
-| LEDs, resistors, breadboard, jumper wires | Available |
+| RGB LED (replaces the 3 single LEDs), resistors, breadboard, jumper wires | Available |
 | 10000 mAh power bank | Available |
 | USB inline power meter | Not available |
 | 3.5" SPI TFT | Not available |

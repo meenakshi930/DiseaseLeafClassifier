@@ -3,7 +3,7 @@ from pathlib import Path
 from hardware.camera import CameraError
 from hardware.device import DeviceRunner, LockedDiagnosis
 from hardware.gps import FakeGps, NoGps
-from hardware.io import FakeLed, StatusLeds
+from hardware.io import COLOUR_VALUES, FakeRgbLed, StatusLeds
 from hardware.storage.logger import DiagnosisLogger
 
 DISEASE = {"disease": "Tomato_Late_blight", "confidence": 0.93, "is_confident": True,
@@ -34,28 +34,28 @@ class FakeCamera:
 
 
 def build(tmp_path, result=DISEASE, camera=None, gps=None, latest=None):
-    green, red, yellow = FakeLed(), FakeLed(), FakeLed()
-    leds = StatusLeds(green, red, yellow, sleep=lambda s: None)
+    rgb = FakeRgbLed()
+    leds = StatusLeds(rgb, sleep=lambda s: None)
     logger = DiagnosisLogger(tmp_path / "log.csv")
     runner = DeviceRunner(camera or FakeCamera(), FakeDiagnosis(result), logger,
                           leds, tmp_path, gps=gps, latest=latest)
-    return runner, logger, (green, red, yellow)
+    return runner, logger, rgb
 
 
 def test_press_diagnoses_logs_and_lights_red(tmp_path):
-    runner, logger, (green, red, yellow) = build(tmp_path)
+    runner, logger, rgb = build(tmp_path)
     result = runner.handle_press()
     assert result["disease"] == "Tomato_Late_blight"
-    assert red.is_lit and not green.is_lit and not yellow.is_lit
+    assert rgb.color == COLOUR_VALUES["red"]
     rows = logger.read_all()
     assert len(rows) == 1 and rows[0]["disease"] == "Tomato_Late_blight"
     assert rows[0]["latitude"] == ""            # no GPS -> empty, not a guess
 
 
 def test_healthy_lights_green(tmp_path):
-    runner, _, (green, red, yellow) = build(tmp_path, result=HEALTHY)
+    runner, _, rgb = build(tmp_path, result=HEALTHY)
     runner.handle_press()
-    assert green.is_lit and not red.is_lit
+    assert rgb.color == COLOUR_VALUES["green"]
 
 
 def test_gps_position_is_logged(tmp_path):
@@ -72,10 +72,10 @@ def test_gps_without_fix_logs_empty(tmp_path):
 
 
 def test_camera_error_blinks_and_logs_nothing(tmp_path):
-    runner, logger, (green, red, yellow) = build(tmp_path, camera=FakeCamera(fail=True))
+    runner, logger, rgb = build(tmp_path, camera=FakeCamera(fail=True))
     assert runner.handle_press() is None
     assert logger.read_all() == []
-    assert not (green.is_lit or red.is_lit or yellow.is_lit)
+    assert not rgb.is_lit
 
 
 def test_crash_in_model_does_not_kill_the_button(tmp_path):

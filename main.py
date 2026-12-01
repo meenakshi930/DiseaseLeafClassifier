@@ -3,7 +3,7 @@
     python main.py                    # web page on port 5000 (auto camera)
     python main.py --camera mock      # use sample photos instead of the Pi camera
     python main.py --once             # take ONE photo, print the diagnosis, log it
-    python main.py --device           # button + LEDs + GPS + web page (on the Pi)
+    python main.py --device           # button + RGB LED + GPS + web page (on the Pi)
 
 Open the page at http://localhost:5000 (on the Pi: http://leafpi.local:5000).
 """
@@ -50,9 +50,9 @@ def main():
     parser.add_argument("--once", action="store_true",
                         help="take one photo, print the result and exit")
     parser.add_argument("--device", action="store_true",
-                        help="enable the physical button + LEDs (press = one scan)")
+                        help="enable the physical button + RGB LED (press = one scan)")
     parser.add_argument("--io", default=None, choices=["auto", "real", "fake"],
-                        help="button/LED: real GPIO or fake (default: auto)")
+                        help="button/RGB LED: real GPIO or fake (default: auto)")
     parser.add_argument("--gps", default="auto",
                         choices=["auto", "real", "fake", "none"],
                         help="GPS: real NEO-6M, fake (demo only) or none")

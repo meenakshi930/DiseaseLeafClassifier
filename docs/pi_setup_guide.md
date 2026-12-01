@@ -28,10 +28,10 @@ After each step works, tick it and write down anything that was different in `do
 - [ ] `python main.py --once` -> real photo + diagnosis printed
 - [ ] `python main.py` -> open `http://leafpi.local:5000` on the phone (same hotspot)
 
-## 6. Button and LEDs (power OFF while wiring, see `docs/pin_map.md`)
-- [ ] Wire button (GPIO17 - GND) and 3 LEDs with 330 ohm resistors (GPIO27 green, 22 red, 23 yellow)
-- [ ] `python main.py --device --gps none` -> LEDs blink green/red/yellow once at start
-- [ ] Press the button -> photo, diagnosis, correct LED
+## 6. Button and RGB LED (power OFF while wiring, see `docs/pin_map.md`)
+- [ ] Wire button (GPIO17 - GND) and the RGB LED: R=GPIO22, G=GPIO27, B=GPIO23, each through a 330 ohm resistor; longest leg to GND (common cathode) or 3.3 V (common anode, then run with `LEAF_RGB=anode`)
+- [ ] `python main.py --device --gps none` -> the RGB LED shows green, red, yellow once at start
+- [ ] Press the button -> photo, diagnosis, correct colour (green healthy / red disease / yellow not sure)
 
 ## 7. GPS (go outside / next to a window)
 - [ ] Wire NEO-6M per `docs/pin_map.md` (TX->GPIO15, RX->GPIO14, 3.3V, GND)
@@ -48,6 +48,7 @@ After each step works, tick it and write down anything that was different in `do
 |---|---|
 | `leafpi.local` not found | use the Pi's IP from the hotspot device list |
 | `rpicam-hello` says no cameras | power off, re-seat the ribbon cable, check cable direction |
-| LEDs/button do nothing | check GPIO numbers (BCM, not pin numbers), LED direction (long leg = +) |
+| LED/button do nothing | check GPIO numbers (BCM, not pin numbers), which leg is the common (longest) leg |
+| RGB colours are wrong or inverted | common anode LED: run with `LEAF_RGB=anode`. Check R/G/B legs are not swapped |
 | GPS prints nothing | serial enabled? reboot done? TX/RX crossed? Outside with sky view? |
 | `ai-edge-litert` install fails | `setup_pi.sh` falls back to `tflite-runtime` automatically |

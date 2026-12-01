@@ -1,25 +1,27 @@
-"""Button + status LEDs on the Raspberry Pi GPIO (BCM numbers, see docs/pin_map.md).
+"""Button + one RGB status LED on the Raspberry Pi GPIO (BCM numbers, see docs/pin_map.md).
 
     button, leds = create_io()            # "auto": real GPIO on the Pi, fake elsewhere
     button.when_pressed = my_function
     leds.show_result(result)
 
 Choose with create_io("real") / create_io("fake") or env LEAF_IO=real|fake|auto.
+RGB LED type: env LEAF_RGB=cathode (default, common pin to GND) or
+LEAF_RGB=anode (common pin to 3.3 V, signals are inverted).
 """
 
 import os
 from pathlib import Path
 
-from hardware.io.fake import FakeButton, FakeLed
-from hardware.io.leds import StatusLeds, colour_for_result, is_healthy
+from hardware.io.fake import FakeButton, FakeRgbLed
+from hardware.io.leds import COLOUR_VALUES, StatusLeds, colour_for_result, is_healthy
 
 BUTTON_PIN = 17
-GREEN_PIN = 27
 RED_PIN = 22
-YELLOW_PIN = 23
+GREEN_PIN = 27
+BLUE_PIN = 23          # not used for the status colours, but wired
 
-__all__ = ["BUTTON_PIN", "GREEN_PIN", "RED_PIN", "YELLOW_PIN", "StatusLeds",
-           "FakeButton", "FakeLed", "colour_for_result", "is_healthy",
+__all__ = ["BUTTON_PIN", "RED_PIN", "GREEN_PIN", "BLUE_PIN", "COLOUR_VALUES",
+           "StatusLeds", "FakeButton", "FakeRgbLed", "colour_for_result", "is_healthy",
            "on_raspberry_pi", "create_io"]
 
 
@@ -34,16 +36,20 @@ def on_raspberry_pi():
 
 def _real_io():
     # imported here, so the laptop does not need gpiozero installed
-    from gpiozero import LED, Button
+    from gpiozero import RGBLED, Button
 
     # pull_up=True: pin reads LOW when pressed (button between GPIO17 and GND)
     button = Button(BUTTON_PIN, pull_up=True, bounce_time=0.05)
-    leds = StatusLeds(LED(GREEN_PIN), LED(RED_PIN), LED(YELLOW_PIN))
+    # common cathode: common leg -> GND. common anode: common leg -> 3.3 V.
+    common_anode = os.environ.get("LEAF_RGB", "cathode").lower() == "anode"
+    rgb = RGBLED(red=RED_PIN, green=GREEN_PIN, blue=BLUE_PIN,
+                 active_high=not common_anode, pwm=True)
+    leds = StatusLeds(rgb)
     return button, leds
 
 
 def _fake_io():
-    leds = StatusLeds(FakeLed("green"), FakeLed("red"), FakeLed("yellow"))
+    leds = StatusLeds(FakeRgbLed())
     return FakeButton(), leds
 
 
